@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Competition Points Calculator Canvas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#070A12',
+                            900: '#0D1220',
+                            850: '#12182B',
+                            800: '#182038',
+                            700: '#232E4D'
+                        },
+                        emeraldGlow: '#10B981',
+                        violetGlow: '#8B5CF6',
+                        indigoGlow: '#6366F1'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #070A12;
+            color: #F1F5F9;
+        }
+        /* Cinematic Dotted Navy Canvas */
+        .cinematic-canvas {
+            background-color: #070A12;
+            background-image: 
+                radial-gradient(circle at 18% 15%, rgba(99, 102, 241, 0.11) 0%, transparent 42%),
+                radial-gradient(circle at 82% 80%, rgba(16, 185, 129, 0.08) 0%, transparent 45%),
+                radial-gradient(#1E2942 1.35px, transparent 1.35px);
+            background-size: 100% 100%, 100% 100%, 26px 26px;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #070A12; }
+        ::-webkit-scrollbar-thumb { background: #232E4D; border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: #10B981; }
+
+        /* Smooth Card Entrance & Hover Lift */
+        @keyframes cardEntrance {
+            from { opacity: 0; transform: translateY(14px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .team-card-anim {
+            animation: cardEntrance 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+        }
+        .team-card-anim:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.75), 0 0 24px -4px rgba(99, 102, 241, 0.22);
+        }
+
+        /* Calculator Button Press Tactile Effect */
+        .calc-btn {
+            transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .calc-btn:active {
+            transform: scale(0.93);
+        }
+
+        /* Floating +Points Animation */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translateY(0) scale(0.9); }
+            50% { opacity: 1; transform: translateY(-24px) scale(1.12); }
+            100% { opacity: 0; transform: translateY(-44px) scale(1); }
+        }
+        .floating-pts {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            animation: floatUpFade 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Score Number Pop */
+        @keyframes scoreBump {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.18); color: #34D399; }
+            100% { transform: scale(1); }
+        }
+        .score-bump {
+            animation: scoreBump 0.35s ease;
+        }
+
+        /* Mouse Follow Spotlight & Card Glow */
+        #mouse-spotlight {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            background: radial-gradient(520px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(99, 102, 241, 0.13), rgba(16, 185, 129, 0.05) 45%, transparent 75%);
+            transition: opacity 0.3s ease;
+        }
+        .team-card-anim {
+            position: relative;
+        }
+        .team-card-anim::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: radial-gradient(360px circle at var(--card-x, 50%) var(--card-y, 50%), rgba(16, 185, 129, 0.12), transparent 65%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .team-card-anim:hover::before {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-emerald-500 selection:text-slate-950">
+
+    <!-- Mouse Tracking Cinematic Spotlight -->
+    <div id="mouse-spotlight"></div>
+    <div id="sync-badge"></div>
+
+    <!-- Top Cinematic Header -->
+    <header class="bg-navy-900/90 backdrop-blur-xl border-b border-navy-700/70 sticky top-0 z-30 shadow-2xl shadow-black/60">
+        <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            
+            <!-- Brand & Live Canvas Badge -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30 font-black text-lg">
+                    <i class="fa-solid fa-calculator"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight">Camp Sprint 2026</h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 shadow-xs">
+                            LIVE CANVAS
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Team Points Calculator & Cumulative Standings</p>
+                </div>
+            </div>
+
+            <!-- View Switcher Pill -->
+            <div class="flex bg-navy-950/90 p-1 rounded-xl border border-navy-700/80">
+                <button onclick="switchView('calculator')" id="tab-calculator" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-navy-800 text-white border border-indigo-500/40 shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-calculator text-emerald-400"></i>
+                    <span>Points Canvas</span>
+                </button>
+                <button onclick="switchView('analytics')" id="tab-analytics" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-violet-400"></i>
+                    <span>Standings & Analytics</span>
+                </button>
+            </div>
+
+            <!-- Right Controls -->
+            <div class="flex items-center gap-2">
+                <button onclick="openCriteriaModal()" class="px-3.5 py-2 bg-navy-850 hover:bg-navy-800 text-slate-200 border border-navy-700 text-xs sm:text-sm font-semibold rounded-xl transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-indigo-400"></i>
+                    <span class="hidden md:inline">Criteria Builder</span>
+                </button>
+                <button onclick="openTeamModal()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-extrabold rounded-xl transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-500/25 active:scale-95">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add Team</span>
+                </button>
+                <button onclick="exportData()" title="Export JSON" class="w-9 h-9 bg-navy-850 hover:bg-navy-800 border border-navy-700 text-slate-300 hover:text-white rounded-xl flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-download text-xs"></i>
+                </button>
+                <button onclick="resetDemoData()" title="Reset Demo" class="w-9 h-9 bg-navy-850 hover:bg-navy-800 border border-navy-700 text-slate-300 hover:text-rose-400 rounded-xl flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-rotate-right text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Day Timeline Sub-bar -->
+        <div id="day-bar" class="bg-navy-950/80 border-t border-navy-800/90 px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 overflow-x-auto">
+            <div class="flex items-center gap-2 min-w-max">
+                <div id="day-pills" class="flex items-center gap-1.5"></div>
+            </div>
+            <div class="flex items-center gap-2 min-w-max">
+                <button onclick="openCriteriaModal()" class="px-3 py-1.5 rounded-xl bg-navy-850 hover:bg-navy-800 border border-navy-700 text-indigo-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Edit Criteria</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Cinematic Workspace -->
+    <main class="flex-1 flex flex-col cinematic-canvas">
+        
+        <!-- VIEW 1: POINTS CALCULATOR CANVAS -->
+        <section id="view-calculator" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+            
+            <!-- Active Day Cinematic Banner -->
+            <div class="mb-6 bg-gradient-to-r from-navy-900 via-navy-850 to-navy-900 border border-navy-700/80 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <span id="current-day-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">DAY 1</span>
+                        <h2 id="current-day-title" class="text-lg sm:text-xl font-extrabold text-white">Team Point Grading & Calculator</h2>
+                    </div>
+                    <p id="current-day-desc" class="text-xs sm:text-sm text-slate-400 mt-1">Click quick calculator keys on any team card to add Attendance, Social Media, or Meeting points live.</p>
+                </div>
+
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="px-3.5 py-2 rounded-xl bg-navy-950 border border-navy-700 flex items-center gap-2">
+                        <span class="text-xs text-slate-400 font-medium">Day Total Awarded:</span>
+                        <span id="day-global-total" class="font-mono text-sm font-extrabold text-emerald-400">0 pts</span>
+                    </div>
+                    <div class="relative w-full sm:w-56">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-slate-500 text-xs"></i>
+                        <input type="text" id="team-search-input" onkeyup="renderTeamsCanvas()" placeholder="Filter teams..." class="pl-9 pr-3.5 py-2 bg-navy-950 border border-navy-700 text-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-indigo-500 w-full placeholder-slate-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teams Calculator Grid -->
+            <div id="teams-container" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
+                <!-- Team Calculator Cards Injected Here -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="teams-empty-state" class="hidden max-w-md mx-auto text-center py-16 bg-navy-900/90 rounded-2xl border border-dashed border-navy-700 p-8 mt-8">
+                <div class="w-16 h-16 bg-indigo-500/15 text-indigo-400 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl border border-indigo-500/30">
+                    <i class="fa-solid fa-calculator"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white">No Teams in Canvas</h3>
+                <p class="text-sm text-slate-400 mt-1 mb-6">Add your competing teams to start calculating their points across the 9 days.</p>
+                <button onclick="openTeamModal()" class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold rounded-xl shadow-lg shadow-emerald-500/20 transition-all">
+                    <i class="fa-solid fa-plus mr-2"></i>Add First Team
+                </button>
+            </div>
+        </section>
+
+        <!-- VIEW 2: STANDINGS & ANALYTICS -->
+        <section id="view-analytics" class="hidden flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+            <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <h2 class="text-2xl font-extrabold text-white">Cumulative Team Standings</h2>
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">LIVE TOTALS</span>
+                    </div>
+                    <p class="text-sm text-slate-400 mt-0.5">Real-time leaderboard combining Attendance, Social Media content, Meetings, and Custom Criteria.</p>
+                </div>
+            </div>
+
+            <!-- Top 3 Podium -->
+            <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+                <!-- Podium Cards -->
+            </div>
+
+            <!-- Detailed Points Breakdown Table -->
+            <div class="bg-navy-900/95 rounded-2xl border border-navy-700/80 shadow-2xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-navy-950 border-b border-navy-800 text-xs font-bold uppercase tracking-wider text-slate-400">
+                                <th class="py-4 px-5">Rank</th>
+                                <th class="py-4 px-5">Team</th>
+                                <th class="py-4 px-5 text-right">Attendance (D1-D3)</th>
+                                <th class="py-4 px-5 text-right">Social Media</th>
+                                <th class="py-4 px-5 text-right">Meetings</th>
+                                <th class="py-4 px-5 text-right">Dynamics</th>
+                                <th class="py-4 px-5 text-right">Custom / Bonus</th>
+                                <th class="py-4 px-5 text-right text-emerald-400">Cumulative Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-tbody" class="divide-y divide-navy-800/80 text-sm">
+                            <!-- Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- 1. Detailed Team Points Calculator & Log Modal -->
+    <div id="modal-calc" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-navy-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-navy-700 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-4 border-b border-navy-800">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="calc-day-badge" class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">Day 1</span>
+                        <span class="text-xs font-bold text-emerald-400"><i class="fa-solid fa-calculator mr-1"></i>Points Calculator</span>
+                    </div>
+                    <h3 id="calc-team-name" class="text-xl font-extrabold text-white mt-1.5">Team Name</h3>
+                </div>
+                <button onclick="closeModal('modal-calc')" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-navy-800 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Digital Calculator Display Screen -->
+            <div class="mt-4 bg-navy-950 border border-navy-700 rounded-xl p-4 flex items-center justify-between shadow-inner">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Selected Day Points</span>
+                    <span class="text-xs text-slate-500">Auto-adds to team cumulative score</span>
+                </div>
+                <div class="text-right">
+                    <span id="calc-screen-day" class="font-mono text-2xl sm:text-3xl font-extrabold text-emerald-400">+0</span>
+                    <span class="text-xs font-bold text-slate-400 ml-1">PTS</span>
+                </div>
+            </div>
+
+            <div class="mt-4 flex-1 overflow-y-auto space-y-5 pr-1" id="calc-modal-body">
+                <!-- Dynamic Calculator Sections -->
+            </div>
+
+            <!-- Feedback / Note -->
+            <div class="mt-4 pt-3 border-t border-navy-800">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Activity Note / Link (Optional)</label>
+                <input type="text" id="calc-feedback-input" placeholder="e.g., Posted TikTok recap #2 + Morning attendance..." class="w-full px-3.5 py-2 bg-navy-950 border border-navy-700 text-white rounded-xl text-sm focus:outline-none focus:border-indigo-500 placeholder-slate-500">
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-navy-800 flex items-center justify-between">
+                <button onclick="resetDayCalc()" class="text-xs text-rose-400 hover:underline font-semibold">Clear Day Points</button>
+                <div class="flex gap-2">
+                    <button onclick="closeModal('modal-calc')" class="px-4 py-2 text-slate-400 hover:bg-navy-800 text-sm font-medium rounded-xl">Cancel</button>
+                    <button onclick="saveCalcModal()" class="px-5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold rounded-xl shadow-lg shadow-emerald-500/20">Apply Points</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Add / Edit Team & Roster Modal -->
+    <div id="modal-team" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-navy-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-navy-700 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-4 border-b border-navy-800">
+                <h3 id="team-modal-title" class="text-lg font-extrabold text-white">Add Competition Team</h3>
+                <button onclick="closeModal('modal-team')" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-navy-800 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form onsubmit="saveTeam(event)" class="mt-4 flex-1 overflow-y-auto space-y-4 pr-1">
+                <input type="hidden" id="edit-team-id">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Team Name</label>
+                    <input type="text" id="team-name-input" required placeholder="e.g., Enactus SolarRise" class="w-full px-3.5 py-2.5 bg-navy-950 border border-navy-700 text-white rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Project / Track Focus</label>
+                    <input type="text" id="team-topic-input" placeholder="e.g., Sustainable Agri-Tech" class="w-full px-3.5 py-2.5 bg-navy-950 border border-navy-700 text-white rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <!-- Team Members Roster (Display Only - No Individual Scoring) -->
+                <div class="pt-2 border-t border-navy-800">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Team Members & Camp Tracks (Roster)</label>
+                    <div class="flex gap-2 mb-2.5">
+                        <input type="text" id="roster-member-name" placeholder="Member name..." class="flex-1 px-3 py-2 bg-navy-950 border border-navy-700 text-white rounded-xl text-xs focus:outline-none focus:border-indigo-500">
+                        <select id="roster-member-track" class="px-3 py-2 bg-navy-950 border border-navy-700 text-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500">
+                            <option value="Video">🎬 Video</option>
+                            <option value="Marketing">📢 Marketing</option>
+                            <option value="Graphic">🎨 Graphic</option>
+                            <option value="Tech">💻 Tech</option>
+                        </select>
+                        <button type="button" onclick="addRosterMemberTemp()" class="px-3.5 py-2 bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold rounded-xl transition-colors">
+                            + Add
+                        </button>
+                    </div>
+                    <div id="roster-list-container" class="space-y-1.5 max-h-36 overflow-y-auto">
+                        <!-- Roster tags -->
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-navy-800">
+                    <button type="button" onclick="closeModal('modal-team')" class="px-4 py-2 text-slate-400 hover:bg-navy-800 text-sm font-medium rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold rounded-xl shadow-md">Save Team</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Custom Criteria Builder Modal -->
+    <div id="modal-criteria" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-navy-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-navy-700 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-4 border-b border-navy-800">
+                <div>
+                    <h3 class="text-lg font-extrabold text-white">Custom Point Rules</h3>
+                    <p class="text-xs text-slate-400">Add custom point buttons for teams (e.g., Pitch Quality, Prototype Demo).</p>
+                </div>
+                <button onclick="closeModal('modal-criteria')" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-navy-800 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="addCustomRule(event)" class="mt-4 flex flex-col sm:flex-row gap-2 bg-navy-950 p-3 rounded-xl border border-navy-800">
+                <input type="text" id="new-rule-name" required placeholder="Rule Name (e.g., Pitch Deck Bonus)" class="flex-1 px-3 py-2 bg-navy-900 border border-navy-700 text-white rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+                <input type="number" id="new-rule-pts" required min="1" max="500" value="25" placeholder="Pts" class="w-full sm:w-20 px-3 py-2 bg-navy-900 border border-navy-700 text-emerald-400 font-mono font-bold rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+                <button type="submit" class="px-4 py-2 bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-bold rounded-xl transition-colors shrink-0">
+                    + Add
+                </button>
+            </form>
+
+            <div id="custom-rules-list" class="mt-4 flex-1 overflow-y-auto space-y-2 pr-1">
+                <!-- Rules list -->
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-navy-800 flex justify-end">
+                <button onclick="closeModal('modal-criteria')" class="px-5 py-2 bg-navy-800 hover:bg-navy-700 text-white text-sm font-semibold rounded-xl">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Dialog -->
+    <div id="modal-confirm" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-navy-900 rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-navy-700 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 id="confirm-title" class="text-lg font-bold text-white">Are you sure?</h3>
+            <p id="confirm-desc" class="text-sm text-slate-400 mt-1 mb-6">This action cannot be undone.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeModal('modal-confirm')" class="flex-1 px-4 py-2 bg-navy-800 hover:bg-navy-700 text-slate-200 text-sm font-medium rounded-xl">Cancel</button>
+                <button id="confirm-yes-btn" class="flex-1 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold rounded-xl">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= STATE & CONSTANTS =================
+        const STORAGE_KEY = 'cinematic_team_calc_v1';
+
+        const daysList = [
+            { id: 'day1', label: 'Day 1', short: 'D1' },
+            { id: 'day2', label: 'Day 2', short: 'D2' },
+            { id: 'day3', label: 'Day 3', short: 'D3' },
+            { id: 'day4', label: 'Day 4', short: 'D4' },
+            { id: 'day5', label: 'Day 5', short: 'D5' },
+            { id: 'day6', label: 'Day 6', short: 'D6' },
+            { id: 'day7', label: 'Day 7', short: 'D7' },
+            { id: 'day8', label: 'Day 8', short: 'D8' },
+            { id: 'day9', label: 'Day 9', short: 'D9' },
+            { id: 'final', label: 'Final Project', short: 'Final' }
+        ];
+
+        const trackBadges = {
+            'Video': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+            'Marketing': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+            'Graphic': 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+            'Tech': 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+        };
+
+        // Built-in Point Categories
+        const ATTENDANCE_ITEMS = [
+            { id: 'att_first', label: 'First Arrival', ar: 'أول حد يحضر', pts: 10, icon: 'fa-bolt' },
+            { id: 'att_interact', label: 'Active Interaction', ar: 'التفاعل', pts: 20, icon: 'fa-comments' },
+            { id: 'att_most', label: 'Most Members', ar: 'أكتر تيم حاضر', pts: 10, icon: 'fa-users' }
+        ];
+
+        const SOCIAL_ITEMS = [
+            { id: 'soc_photo', label: 'Photo Post', ar: 'صورة', pts: 10, icon: 'fa-image' },
+            { id: 'soc_tiktok', label: 'Edited / TikTok', ar: 'فيديو إيديت / تيك توك', pts: 20, icon: 'fa-film' },
+            { id: 'soc_recap_day', label: 'Daily Recap Video', ar: 'ريكاب اليوم', pts: 30, icon: 'fa-video' }
+        ];
+
+        const MEETING_ITEMS = [
+            { id: 'meet_online', label: 'Online Meeting', ar: 'ميتينج أونلاين', pts: 30, icon: 'fa-laptop' },
+            { id: 'meet_offline', label: 'Offline Meeting', ar: 'ميتينج أوفلاين', pts: 50, icon: 'fa-handshake' }
+        ];
+
+        const defaultState = {
+            currentView: 'calculator',
+            currentDay: 'day1',
+            customRules: [
+                { id: 'cr1', name: 'Mentor Checkpoint Bonus', pts: 25 },
+                { id: 'cr2', name: 'Final Pitch Excellence', pts: 50 }
+            ],
+            teams: [
+                {
+                    id: 't1',
+                    name: 'Enactus SolarRise',
+                    topic: 'Clean Energy Micro-Grids',
+                    members: [
+                        { name: 'Omar Khaled', track: 'Video' },
+                        { name: 'Sara Mahmoud', track: 'Marketing' },
+                        { name: 'Ziad Tarek', track: 'Graphic' }
+                    ],
+                    evaluations: {
+                        day1: {
+                            activities: { att_first: 1, att_interact: 1, soc_photo: 1, meet_offline: 1 },
+                            customCounts: {},
+                            dynamicsAdj: 10,
+                            manualAdj: 0,
+                            feedback: 'First on site + morning photo + offline kickoff meeting.'
+                        }
+                    }
+                },
+                {
+                    id: 't2',
+                    name: 'Enactus AquaPure',
+                    topic: 'Bio-Filter Water Units',
+                    members: [
+                        { name: 'Nourhan Adel', track: 'Graphic' },
+                        { name: 'Karim Hassan', track: 'Video' }
+                    ],
+                    evaluations: {
+                        day1: {
+                            activities: { att_most: 1, soc_tiktok: 1, meet_online: 1 },
+                            customCounts: {},
+                            dynamicsAdj: 0,
+                            manualAdj: 0,
+                            feedback: 'Highest attendance today + TikTok teaser.'
+                        }
+                    }
+                },
+                {
+                    id: 't3',
+                    name: 'Enactus GreenLoop',
+                    topic: 'Smart Waste Upcycling',
+                    members: [
+                        { name: 'Salma Youssef', track: 'Marketing' },
+                        { name: 'Ali Mostafa', track: 'Tech' }
+                    ],
+                    evaluations: {}
+                }
+            ]
+        };
+
+        let state = loadState();
+        let activeCalcTeamId = null;
+        let tempCalcData = null;
+        let tempRoster = [];
+
+        // ================= GOOGLE APPS SCRIPT SYNC =================
+        // الصق رابط الـ Web App هنا (اللي بينتهي بـ /exec)
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwYZf5NMVgy6PrXu02SOcW1V2PwAvz2LVfiJlEr6aTrurXTlUt4y6f5ESnekraSxN5vOw/exec';
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) { console.error(e); }
+            return JSON.parse(JSON.stringify(defaultState));
+        }
+
+        let lastSyncedHash = '';
+        let pushTimer = null;
+
+        function dataHash() {
+            const { currentView, currentDay, _updatedAt, ...data } = state;
+            return JSON.stringify(data);
+        }
+
+        function setSyncBadge(status) {
+            const el = document.getElementById('sync-badge');
+            if (!el) return;
+            const map = {
+                off:    ['Local only', 'text-slate-500'],
+                saving: ['Saving…', 'text-amber-400'],
+                synced: ['Synced', 'text-emerald-400'],
+                error:  ['Sync error', 'text-rose-400']
+            };
+            const [txt, cls] = map[status];
+            el.className = 'fixed bottom-3 left-3 z-40 px-2.5 py-1 rounded-full bg-navy-900/90 border border-navy-700 text-[10px] font-bold font-mono ' + cls;
+            el.textContent = '● ' + txt;
+        }
+
+        function saveState() {
+            const h = dataHash();
+            if (h !== lastSyncedHash) {
+                state._updatedAt = Date.now();
+                lastSyncedHash = h;
+                schedulePush();
+            }
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) { console.error(e); }
+        }
+
+        function schedulePush() {
+            if (!SCRIPT_URL) return;
+            setSyncBadge('saving');
+            clearTimeout(pushTimer);
+            pushTimer = setTimeout(pushRemote, 800);
+        }
+
+        async function pushRemote() {
+            if (!SCRIPT_URL) return;
+            try {
+                const res = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'save', state })
+                });
+                const j = await res.json();
+                if (!j.ok) throw new Error(j.error || 'save failed');
+                setSyncBadge('synced');
+            } catch (e) {
+                console.error(e);
+                setSyncBadge('error');
+            }
+        }
+
+        async function pullRemote(initial) {
+            if (!SCRIPT_URL) { setSyncBadge('off'); return; }
+            if (document.querySelector('[id^="modal-"].flex')) return; // مفيش تحديث والمودال مفتوح
+            try {
+                const res = await fetch(SCRIPT_URL + '?action=get&t=' + Date.now());
+                const j = await res.json();
+                if (!j.ok) throw new Error(j.error || 'load failed');
+                const remote = j.state;
+                if (remote && (remote._updatedAt || 0) > (state._updatedAt || 0)) {
+                    const keepView = state.currentView, keepDay = state.currentDay;
+                    state = remote;
+                    state.currentView = keepView || state.currentView;
+                    state.currentDay = keepDay || state.currentDay;
+                    lastSyncedHash = dataHash();
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+                    renderDayPills();
+                    switchView(state.currentView || 'calculator');
+                } else if (!remote || (state._updatedAt || 0) > (remote._updatedAt || 0)) {
+                    if (!state._updatedAt) state._updatedAt = Date.now();
+                    await pushRemote();
+                    return;
+                }
+                setSyncBadge('synced');
+            } catch (e) {
+                console.error(e);
+                setSyncBadge('error');
+            }
+        }
+
+        // Floating +Points Animation on Click
+        function spawnFloatingPoints(event, text, colorClass = 'text-emerald-400') {
+            if (!event) return;
+            const el = document.createElement('div');
+            el.className = `floating-pts text-base sm:text-lg ${colorClass} drop-shadow-[0_2px_10px_rgba(16,185,129,0.5)]`;
+            el.textContent = text;
+            const x = event.clientX || (window.innerWidth / 2);
+            const y = event.clientY || (window.innerHeight / 2);
+            el.style.left = `${x - 20}px`;
+            el.style.top = `${y - 16}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 850);
+        }
+
+        // ================= INITIALIZATION & NAVIGATION =================
+        function init() {
+            lastSyncedHash = dataHash();
+            renderDayPills();
+            switchView(state.currentView || 'calculator');
+            pullRemote(true);
+            if (SCRIPT_URL) setInterval(pullRemote, 20000);
+        }
+
+        function switchView(view) {
+            state.currentView = view;
+            saveState();
+
+            const calcSec = document.getElementById('view-calculator');
+            const anaSec = document.getElementById('view-analytics');
+            const tabCalc = document.getElementById('tab-calculator');
+            const tabAna = document.getElementById('tab-analytics');
+            const dayBar = document.getElementById('day-bar');
+
+            if (view === 'calculator') {
+                calcSec.classList.remove('hidden');
+                anaSec.classList.add('hidden');
+                dayBar.classList.remove('hidden');
+                tabCalc.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-navy-800 text-white border border-indigo-500/40 shadow-sm flex items-center gap-2";
+                tabAna.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white flex items-center gap-2";
+                updateBanner();
+                renderTeamsCanvas();
+            } else {
+                calcSec.classList.add('hidden');
+                anaSec.classList.remove('hidden');
+                dayBar.classList.add('hidden');
+                tabAna.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-navy-800 text-white border border-violet-500/40 shadow-sm flex items-center gap-2";
+                tabCalc.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white flex items-center gap-2";
+                renderLeaderboard();
+            }
+        }
+
+        function renderDayPills() {
+            const container = document.getElementById('day-pills');
+            container.innerHTML = daysList.map(d => {
+                const isActive = state.currentDay === d.id;
+                const isFinal = d.id === 'final';
+                let cls = "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ";
+                if (isActive) {
+                    cls += isFinal 
+                        ? "bg-violet-600 text-white shadow-lg shadow-violet-600/30 border border-violet-400/50"
+                        : "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 border border-indigo-400/50";
+                } else if (isFinal) {
+                    cls += "bg-violet-500/10 text-violet-300 hover:bg-violet-500/20 border border-violet-500/30";
+                } else {
+                    cls += "bg-navy-900 text-slate-400 hover:bg-navy-800 hover:text-slate-200 border border-navy-700/80";
+                }
+                const icon = isFinal ? `<i class="fa-solid fa-flag-checkered mr-1.5"></i>` : '';
+                return `<button onclick="selectDay('${d.id}')" class="${cls}">${icon}${d.label}</button>`;
+            }).join('');
+        }
+
+        function selectDay(dayId) {
+            state.currentDay = dayId;
+            saveState();
+            renderDayPills();
+            updateBanner();
+            renderTeamsCanvas();
+        }
+
+        function isFirstThreeDays(dayId) {
+            return dayId === 'day1' || dayId === 'day2' || dayId === 'day3';
+        }
+
+        function updateBanner() {
+            const dayObj = daysList.find(d => d.id === state.currentDay);
+            const badge = document.getElementById('current-day-badge');
+            const title = document.getElementById('current-day-title');
+            const desc = document.getElementById('current-day-desc');
+
+            badge.textContent = dayObj.label.toUpperCase();
+            if (dayObj.id === 'final') {
+                badge.className = "px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-violet-500/20 text-violet-300 border border-violet-500/40";
+                title.textContent = "Final Project Grading & Points Calculator";
+                desc.textContent = "Award final presentation, media recap, and custom points. Everything adds up to the final standings.";
+            } else if (isFirstThreeDays(dayObj.id)) {
+                badge.className = "px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+                title.textContent = `${dayObj.label} — Attendance, Media & Meetings Calculator`;
+                desc.textContent = "Days 1-3 include Attendance & Interaction bonuses alongside Social Media and Team Meetings.";
+            } else {
+                badge.className = "px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40";
+                title.textContent = `${dayObj.label} — Media & Meetings Calculator`;
+                desc.textContent = "Tap quick calculator buttons on any team card to increment points live.";
+            }
+        }
+
+        // ================= CUMULATIVE CALCULATION ENGINE =================
+        function getTeamDayStats(team, dayId) {
+            const ev = team.evaluations?.[dayId];
+            if (!ev) return { total: 0, att: 0, soc: 0, meet: 0, dynamics: 0, custom: 0 };
+
+            const acts = ev.activities || {};
+            let att = 0;
+            if (isFirstThreeDays(dayId)) {
+                ATTENDANCE_ITEMS.forEach(i => { if (acts[i.id]) att += i.pts; });
+            }
+
+            let soc = 0;
+            SOCIAL_ITEMS.forEach(i => { soc += Number(acts[i.id] || 0) * i.pts; });
+
+            let meet = 0;
+            MEETING_ITEMS.forEach(i => { meet += Number(acts[i.id] || 0) * i.pts; });
+
+            const dynamics = Number(ev.dynamicsAdj || 0);
+
+            let custom = Number(ev.manualAdj || 0);
+            if (ev.customCounts) {
+                state.customRules.forEach(r => {
+                    custom += Number(ev.customCounts[r.id] || 0) * Number(r.pts);
+                });
+            }
+
+            return { total: att + soc + meet + dynamics + custom, att, soc, meet, dynamics, custom };
+        }
+
+        function getTeamCumulativeStats(team) {
+            let total = 0, att = 0, soc = 0, meet = 0, dynamics = 0, custom = 0;
+            daysList.forEach(d => {
+                const s = getTeamDayStats(team, d.id);
+                total += s.total;
+                att += s.att;
+                soc += s.soc;
+                meet += s.meet;
+                dynamics += s.dynamics;
+                custom += s.custom;
+            });
+            return { total, att, soc, meet, dynamics, custom };
+        }
+
+        // Instant Quick Calculator Actions Directly on Card
+        function quickIncrementActivity(event, teamId, actId, pts, isToggle = false) {
+            event.stopPropagation();
+            const team = state.teams.find(t => t.id === teamId);
+            if (!team) return;
+            if (!team.evaluations) team.evaluations = {};
+            if (!team.evaluations[state.currentDay]) {
+                team.evaluations[state.currentDay] = { activities: {}, customCounts: {}, dynamicsAdj: 0, manualAdj: 0, feedback: '' };
+            }
+            const acts = team.evaluations[state.currentDay].activities;
+            if (isToggle) {
+                const next = acts[actId] ? 0 : 1;
+                acts[actId] = next;
+                spawnFloatingPoints(event, next ? `+${pts}` : `-${pts}`, next ? 'text-emerald-400' : 'text-rose-400');
+            } else {
+                acts[actId] = Number(acts[actId] || 0) + 1;
+                spawnFloatingPoints(event, `+${pts}`, 'text-emerald-400');
+            }
+            saveState();
+            renderTeamsCanvas(teamId);
+        }
+
+        function quickDecrementActivity(event, teamId, actId, pts) {
+            event.stopPropagation();
+            const team = state.teams.find(t => t.id === teamId);
+            if (!team || !team.evaluations || !team.evaluations[state.currentDay]) return;
+            const acts = team.evaluations[state.currentDay].activities;
+            const cur = Number(acts[actId] || 0);
+            if (cur <= 0) return;
+            acts[actId] = cur - 1;
+            spawnFloatingPoints(event, `-${pts}`, 'text-rose-400');
+            saveState();
+            renderTeamsCanvas(teamId);
+        }
+
+        function quickDynamicsDelta(event, teamId, delta) {
+            event.stopPropagation();
+            const team = state.teams.find(t => t.id === teamId);
+            if (!team) return;
+            if (!team.evaluations) team.evaluations = {};
+            if (!team.evaluations[state.currentDay]) {
+                team.evaluations[state.currentDay] = { activities: {}, customCounts: {}, dynamicsAdj: 0, manualAdj: 0, feedback: '' };
+            }
+            const cur = Number(team.evaluations[state.currentDay].dynamicsAdj || 0);
+            team.evaluations[state.currentDay].dynamicsAdj = cur + delta;
+            spawnFloatingPoints(event, delta > 0 ? `+${delta} Dyn` : `${delta} Dyn`, delta > 0 ? 'text-cyan-400' : 'text-rose-400');
+            saveState();
+            renderTeamsCanvas(teamId);
+        }
+
+        function quickManualDelta(event, teamId, delta) {
+            event.stopPropagation();
+            const team = state.teams.find(t => t.id === teamId);
+            if (!team) return;
+            if (!team.evaluations) team.evaluations = {};
+            if (!team.evaluations[state.currentDay]) {
+                team.evaluations[state.currentDay] = { activities: {}, customCounts: {}, dynamicsAdj: 0, manualAdj: 0, feedback: '' };
+            }
+            const cur = Number(team.evaluations[state.currentDay].manualAdj || 0);
+            team.evaluations[state.currentDay].manualAdj = Math.max(0, cur + delta);
+            spawnFloatingPoints(event, delta > 0 ? `+${delta}` : `${delta}`, delta > 0 ? 'text-emerald-400' : 'text-rose-400');
+            saveState();
+            renderTeamsCanvas(teamId);
+        }
+
+        // ================= RENDER TEAMS CALCULATOR CANVAS =================
+        function renderTeamsCanvas(bumpedTeamId = null) {
+            const container = document.getElementById('teams-container');
+            const emptyState = document.getElementById('teams-empty-state');
+            const query = document.getElementById('team-search-input').value.toLowerCase().trim();
+
+            if (state.teams.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                document.getElementById('day-global-total').textContent = '0 pts';
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            // Update global day total
+            const daySum = state.teams.reduce((acc, t) => acc + getTeamDayStats(t, state.currentDay).total, 0);
+            document.getElementById('day-global-total').textContent = `${daySum} pts`;
+
+            const filtered = state.teams.filter(t => {
+                if (!query) return true;
+                return t.name.toLowerCase().includes(query) || 
+                       (t.topic && t.topic.toLowerCase().includes(query)) ||
+                       t.members.some(m => m.name.toLowerCase().includes(query));
+            });
+
+            const showAtt = isFirstThreeDays(state.currentDay);
+
+            container.innerHTML = filtered.map(team => {
+                const dayStats = getTeamDayStats(team, state.currentDay);
+                const cumStats = getTeamCumulativeStats(team);
+                const ev = team.evaluations?.[state.currentDay] || { activities: {}, feedback: '' };
+                const acts = ev.activities || {};
+                const isBumped = bumpedTeamId === team.id;
+
+                // Roster Chips (Clean Display Only - No Individual Scoring)
+                const rosterHtml = team.members.map(m => {
+                    const cls = trackBadges[m.track] || 'bg-slate-700/30 text-slate-300 border-slate-600/40';
+                    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${cls}">
+                        <span>${escapeHtml(m.name)}</span>
+                        <span class="opacity-70 text-[10px]">(${escapeHtml(m.track)})</span>
+                    </span>`;
+                }).join('');
+
+                // Attendance Quick Toggle Keys (Only Days 1-3)
+                const attKeysHtml = showAtt ? `
+                    <div class="mb-2.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400/90 block mb-1.5">Attendance & Interaction (Days 1-3)</span>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            ${ATTENDANCE_ITEMS.map(item => {
+                                const active = Boolean(acts[item.id]);
+                                return `
+                                <button onclick="quickIncrementActivity(event, '${team.id}', '${item.id}', ${item.pts}, true)" class="calc-btn p-2 rounded-xl border text-left flex flex-col justify-between ${active ? 'bg-emerald-500/20 border-emerald-400/60 text-white shadow-sm shadow-emerald-500/10' : 'bg-navy-950 border-navy-800 text-slate-400 hover:border-navy-600 hover:text-slate-200'}">
+                                    <div class="flex items-center justify-between w-full">
+                                        <i class="fa-solid ${item.icon} text-[10px] ${active ? 'text-emerald-400' : 'text-slate-500'}"></i>
+                                        <span class="font-mono text-xs font-extrabold ${active ? 'text-emerald-400' : 'text-slate-300'}">+${item.pts}</span>
+                                    </div>
+                                    <span class="text-[10px] font-semibold leading-tight mt-1.5 line-clamp-1">${item.label.split(' ')[0]}</span>
+                                </button>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                ` : '';
+
+                // Social Media & Meeting Calculator Keypad
+                const mediaKeysHtml = SOCIAL_ITEMS.map(item => {
+                    const cnt = Number(acts[item.id] || 0);
+                    return `
+                    <div class="p-2 rounded-xl bg-navy-950 border ${cnt > 0 ? 'border-indigo-500/50 bg-indigo-500/10' : 'border-navy-800'} flex flex-col justify-between text-left relative group transition-all">
+                        <div class="flex items-center justify-between w-full gap-1">
+                            <span class="font-mono text-xs font-extrabold text-indigo-300">+${item.pts}</span>
+                            <div class="flex items-center gap-1">
+                                ${cnt > 0 ? `<button onclick="quickDecrementActivity(event, '${team.id}', '${item.id}', ${item.pts})" title="Decrease (-${item.pts})" class="calc-btn w-5 h-5 rounded bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white font-mono text-xs font-extrabold flex items-center justify-center transition-colors">-</button>` : ''}
+                                ${cnt > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500 text-white font-mono text-[10px] font-bold">×${cnt}</span>` : ''}
+                                <button onclick="quickIncrementActivity(event, '${team.id}', '${item.id}', ${item.pts}, false)" title="Add (+${item.pts})" class="calc-btn w-5 h-5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 font-mono text-xs font-extrabold flex items-center justify-center transition-colors">+</button>
+                            </div>
+                        </div>
+                        <button onclick="quickIncrementActivity(event, '${team.id}', '${item.id}', ${item.pts}, false)" class="text-left mt-1.5 w-full">
+                            <span class="text-[10px] font-semibold text-slate-300 group-hover:text-white line-clamp-1">${item.label}</span>
+                        </button>
+                    </div>`;
+                }).join('');
+
+                // Online (+30) & Offline (+50) Meeting Keys
+                const meetingsHtml = MEETING_ITEMS.map(m => {
+                    const cnt = Number(acts[m.id] || 0);
+                    return `
+                    <div class="p-2 rounded-xl bg-gradient-to-r from-violet-600/15 to-indigo-600/15 border ${cnt > 0 ? 'border-violet-400/60' : 'border-navy-700'} flex items-center justify-between gap-1">
+                        <button onclick="quickIncrementActivity(event, '${team.id}', '${m.id}', ${m.pts}, false)" class="calc-btn flex items-center gap-1.5 text-left flex-1 min-w-0">
+                            <i class="fa-solid ${m.icon} text-violet-400 text-xs shrink-0"></i>
+                            <div class="truncate">
+                                <span class="text-[11px] font-bold text-white block leading-tight truncate">${m.label.replace(' Meeting', '')}</span>
+                                <span class="font-mono text-[10px] font-extrabold text-violet-300">+${m.pts}</span>
+                            </div>
+                        </button>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${cnt > 0 ? `<button onclick="quickDecrementActivity(event, '${team.id}', '${m.id}', ${m.pts})" title="Remove (-${m.pts})" class="calc-btn w-5 h-5 rounded bg-rose-500/25 hover:bg-rose-500 text-rose-300 hover:text-white font-mono text-xs font-extrabold flex items-center justify-center transition-colors">-</button>` : ''}
+                            ${cnt > 0 ? `<span class="px-1.5 py-0.5 rounded bg-violet-500 text-white font-mono text-[10px] font-bold">×${cnt}</span>` : ''}
+                            <button onclick="quickIncrementActivity(event, '${team.id}', '${m.id}', ${m.pts}, false)" title="Add (+${m.pts})" class="calc-btn w-5 h-5 rounded bg-emerald-500/25 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 font-mono text-xs font-extrabold flex items-center justify-center transition-colors">+</button>
+                        </div>
+                    </div>`;
+                }).join('');
+
+                const dynVal = Number(ev.dynamicsAdj || 0);
+                const dynColor = dynVal > 0 ? 'text-cyan-400' : (dynVal < 0 ? 'text-rose-400' : 'text-slate-400');
+
+                return `
+                <div onmousemove="handleCardMouseMove(event, this)" onmouseleave="handleCardMouseLeave(this)" class="team-card-anim bg-navy-900/95 backdrop-blur-md rounded-2xl border border-navy-700/90 overflow-hidden flex flex-col">
+                    
+                    <!-- Card Top Header -->
+                    <div class="p-4 sm:p-5 pb-3.5 flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-white tracking-tight">${escapeHtml(team.name)}</h3>
+                            ${team.topic ? `<p class="text-xs text-indigo-300/90 font-medium mt-0.5">${escapeHtml(team.topic)}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="openTeamModal('${team.id}')" title="Edit Team & Roster" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 flex items-center justify-center transition-colors">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            <button onclick="confirmDeleteTeam('${team.id}')" title="Delete Team" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Digital Calculator LED Readout -->
+                    <div class="mx-4 sm:mx-5 bg-navy-950 border border-navy-800 rounded-xl p-3.5 shadow-inner flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">${daysList.find(d=>d.id===state.currentDay).short} Net</span>
+                            <div class="font-mono text-xl font-extrabold ${dayStats.total < 0 ? 'text-rose-400' : 'text-white'} ${isBumped ? 'score-bump' : ''}">
+                                ${dayStats.total >= 0 ? '+' : ''}${dayStats.total} <span class="text-[11px] font-sans font-normal text-slate-500">pts</span>
+                            </div>
+                        </div>
+                        <div class="h-8 w-px bg-navy-800"></div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400/90 block">Total Score</span>
+                            <div class="font-mono text-2xl font-black text-emerald-400 ${isBumped ? 'score-bump' : ''}">
+                                ${cumStats.total} <span class="text-xs font-sans font-semibold text-emerald-500/70">PTS</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tactile Quick Calculator Keypad -->
+                    <div class="p-4 sm:p-5 pt-3.5 flex-1">
+                        ${attKeysHtml}
+
+                        <div class="mb-2.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">Social Media Content</span>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                ${mediaKeysHtml}
+                            </div>
+                        </div>
+
+                        <!-- Online (+30) & Offline (+50) Meetings Row -->
+                        <div class="mb-2.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-violet-400/90 block mb-1.5">Team Meetings (Online / Offline)</span>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                ${meetingsHtml}
+                            </div>
+                        </div>
+
+                        <!-- Team Dynamics (+/- Daily Behavior & Issues) -->
+                        <div class="p-2.5 rounded-xl bg-navy-950 border ${dynVal !== 0 ? (dynVal > 0 ? 'border-cyan-500/40' : 'border-rose-500/40') : 'border-navy-800'} flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-people-arrows ${dynColor} text-xs"></i>
+                                <div>
+                                    <span class="text-xs font-bold text-white block leading-none">Team Dynamics</span>
+                                    <span class="text-[10px] text-slate-500">Issues & Collaboration</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="quickDynamicsDelta(event, '${team.id}', -10)" title="Deduct Dynamics (-10)" class="calc-btn px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white font-mono text-xs font-extrabold transition-colors">-10</button>
+                                <span class="font-mono text-xs font-black min-w-[38px] text-center ${dynColor}">${dynVal > 0 ? '+' : ''}${dynVal}</span>
+                                <button onclick="quickDynamicsDelta(event, '${team.id}', 10)" title="Add Dynamics (+10)" class="calc-btn px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 font-mono text-xs font-extrabold transition-colors">+10</button>
+                            </div>
+                        </div>
+
+                        <!-- Roster Members Preview -->
+                        ${team.members.length > 0 ? `
+                        <div class="mt-3.5 pt-3 border-t border-navy-800/80">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${rosterHtml}
+                            </div>
+                        </div>` : ''}
+
+                        ${ev.feedback ? `
+                        <p class="mt-2.5 text-[11px] text-slate-400 italic truncate">
+                            <i class="fa-regular fa-note-sticky text-indigo-400 mr-1"></i>${escapeHtml(ev.feedback)}
+                        </p>` : ''}
+                    </div>
+
+                    <!-- Footer: Open Full Calculator / Edit Breakdown -->
+                    <div class="px-4 sm:px-5 py-3 bg-navy-950/70 border-t border-navy-800/90 flex items-center justify-between">
+                        <span class="text-[11px] text-slate-500 font-medium">${team.members.length} members</span>
+                        <button onclick="openCalcModal('${team.id}')" class="text-xs font-bold text-indigo-300 hover:text-emerald-400 transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-sliders"></i>
+                            <span>Full Breakdown & Adjust</span>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // ================= FULL CALCULATOR MODAL =================
+        function openCalcModal(teamId) {
+            activeCalcTeamId = teamId;
+            const team = state.teams.find(t => t.id === teamId);
+            const dayObj = daysList.find(d => d.id === state.currentDay);
+
+            document.getElementById('calc-day-badge').textContent = dayObj.label;
+            document.getElementById('calc-team-name').textContent = team.name;
+
+            const existing = team.evaluations?.[state.currentDay] || {
+                activities: {},
+                customCounts: {},
+                dynamicsAdj: 0,
+                manualAdj: 0,
+                feedback: ''
+            };
+            tempCalcData = JSON.parse(JSON.stringify(existing));
+            if (!tempCalcData.customCounts) tempCalcData.customCounts = {};
+            if (tempCalcData.dynamicsAdj === undefined) tempCalcData.dynamicsAdj = 0;
+
+            renderCalcModalBody();
+            document.getElementById('calc-feedback-input').value = tempCalcData.feedback || '';
+            updateCalcModalScreen();
+            openModal('modal-calc');
+        }
+
+        function renderCalcModalBody() {
+            const body = document.getElementById('calc-modal-body');
+            let html = '';
+
+            // 1. Attendance (Days 1-3)
+            if (isFirstThreeDays(state.currentDay)) {
+                html += `
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 block mb-2">1. Attendance & Interaction (Days 1-3)</span>
+                    <div class="space-y-2">
+                        ${ATTENDANCE_ITEMS.map(item => {
+                            const checked = Boolean(tempCalcData.activities[item.id]);
+                            return `
+                            <label class="flex items-center justify-between p-3 rounded-xl border ${checked ? 'bg-emerald-500/15 border-emerald-500/40' : 'bg-navy-950 border-navy-800'} cursor-pointer transition-all">
+                                <div class="flex items-center gap-2.5">
+                                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleModalAtt('${item.id}', this.checked)" class="w-4 h-4 accent-emerald-500 rounded">
+                                    <span class="text-xs sm:text-sm font-semibold text-white">${item.label} <span class="text-slate-400 text-xs">(${item.ar})</span></span>
+                                </div>
+                                <span class="font-mono text-xs font-extrabold text-emerald-400">+${item.pts}</span>
+                            </label>`;
+                        }).join('')}
+                    </div>
+                </div>`;
+            }
+
+            // 2. Social Media Counters
+            html += `
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-400 block mb-2">Social Media & Content</span>
+                <div class="space-y-2">
+                    ${SOCIAL_ITEMS.map(item => {
+                        const cnt = Number(tempCalcData.activities[item.id] || 0);
+                        return `
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-navy-950 border border-navy-800">
+                            <div>
+                                <div class="text-xs sm:text-sm font-semibold text-white">${item.label} <span class="text-slate-400 text-xs">(${item.ar})</span></div>
+                                <span class="font-mono text-[11px] font-bold text-indigo-300">+${item.pts} pts each</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="stepModalAct('${item.id}', -1)" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 text-white font-bold">-</button>
+                                <span class="w-6 text-center font-mono font-extrabold text-white text-sm">${cnt}</span>
+                                <button type="button" onclick="stepModalAct('${item.id}', 1)" class="w-8 h-8 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">+</button>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+
+            // 3. Team Meetings (Online +30 & Offline +50)
+            html += `
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-violet-400 block mb-2">Team Meetings</span>
+                <div class="space-y-2">
+                    ${MEETING_ITEMS.map(m => {
+                        const cnt = Number(tempCalcData.activities[m.id] || 0);
+                        return `
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-navy-950 border border-navy-800">
+                            <div>
+                                <div class="text-xs sm:text-sm font-semibold text-white">${m.label} <span class="text-slate-400 text-xs">(${m.ar})</span></div>
+                                <span class="font-mono text-[11px] font-bold text-violet-300">+${m.pts} pts per meeting</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="stepModalAct('${m.id}', -1)" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 text-white font-bold">-</button>
+                                <span class="w-6 text-center font-mono font-extrabold text-white text-sm">${cnt}</span>
+                                <button type="button" onclick="stepModalAct('${m.id}', 1)" class="w-8 h-8 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">+</button>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+
+            // 4. Team Dynamics (+/- Points)
+            const dynVal = Number(tempCalcData.dynamicsAdj || 0);
+            html += `
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-400 block mb-2">Team Dynamics (Positive / Negative)</span>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-navy-950 border border-navy-800">
+                    <div>
+                        <div class="text-xs sm:text-sm font-semibold text-white">Dynamics Score <span class="text-slate-400 text-xs">(التعامل والمشاكل)</span></div>
+                        <span class="text-[11px] text-slate-400">Can be positive (+) or negative (-)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="stepModalDynamics(-5)" class="px-2.5 h-8 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white font-mono font-bold text-xs">-5</button>
+                        <input type="number" value="${dynVal}" oninput="setModalDynamics(this.value)" class="w-20 px-2 py-1.5 bg-navy-900 border border-navy-700 text-center font-mono font-extrabold ${dynVal < 0 ? 'text-rose-400' : 'text-cyan-400'} rounded-lg text-sm">
+                        <button type="button" onclick="stepModalDynamics(5)" class="px-2.5 h-8 rounded-lg bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 font-mono font-bold text-xs">+5</button>
+                    </div>
+                </div>
+            </div>`;
+
+            // 5. Custom Rules & Manual Adjustment
+            const customHtml = state.customRules.map(r => {
+                const cnt = Number(tempCalcData.customCounts[r.id] || 0);
+                return `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-navy-950 border border-navy-800">
+                    <div>
+                        <div class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(r.name)}</div>
+                        <span class="font-mono text-[11px] font-bold text-emerald-400">+${r.pts} pts</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="stepModalCustom('${r.id}', -1)" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 text-white font-bold">-</button>
+                        <span class="w-6 text-center font-mono font-extrabold text-white text-sm">${cnt}</span>
+                        <button type="button" onclick="stepModalCustom('${r.id}', 1)" class="w-8 h-8 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">+</button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            html += `
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block mb-2">Custom Rules & Extra Points</span>
+                <div class="space-y-2">
+                    ${customHtml}
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-navy-950 border border-navy-800">
+                        <span class="text-xs sm:text-sm font-semibold text-white">Direct Manual Points</span>
+                        <input type="number" min="0" value="${tempCalcData.manualAdj || 0}" oninput="setModalManual(this.value)" class="w-24 px-3 py-1.5 bg-navy-900 border border-navy-700 text-right font-mono font-extrabold text-emerald-400 rounded-lg text-sm">
+                    </div>
+                </div>
+            </div>`;
+
+            body.innerHTML = html;
+        }
+
+        function toggleModalAtt(id, checked) {
+            tempCalcData.activities[id] = checked ? 1 : 0;
+            renderCalcModalBody();
+            updateCalcModalScreen();
+        }
+
+        function stepModalAct(id, delta) {
+            const cur = Number(tempCalcData.activities[id] || 0);
+            tempCalcData.activities[id] = Math.max(0, cur + delta);
+            renderCalcModalBody();
+            updateCalcModalScreen();
+        }
+
+        function stepModalCustom(id, delta) {
+            const cur = Number(tempCalcData.customCounts[id] || 0);
+            tempCalcData.customCounts[id] = Math.max(0, cur + delta);
+            renderCalcModalBody();
+            updateCalcModalScreen();
+        }
+
+        function stepModalDynamics(delta) {
+            tempCalcData.dynamicsAdj = Number(tempCalcData.dynamicsAdj || 0) + delta;
+            renderCalcModalBody();
+            updateCalcModalScreen();
+        }
+
+        function setModalDynamics(val) {
+            tempCalcData.dynamicsAdj = Number(val) || 0;
+            updateCalcModalScreen();
+        }
+
+        function setModalManual(val) {
+            tempCalcData.manualAdj = Math.max(0, Number(val) || 0);
+            updateCalcModalScreen();
+        }
+
+        function updateCalcModalScreen() {
+            const mockTeam = { evaluations: { [state.currentDay]: tempCalcData } };
+            const stats = getTeamDayStats(mockTeam, state.currentDay);
+            const el = document.getElementById('calc-screen-day');
+            el.textContent = `${stats.total >= 0 ? '+' : ''}${stats.total}`;
+            el.className = `font-mono text-2xl sm:text-3xl font-extrabold ${stats.total < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+        }
+
+        function resetDayCalc() {
+            tempCalcData = { activities: {}, customCounts: {}, dynamicsAdj: 0, manualAdj: 0, feedback: '' };
+            document.getElementById('calc-feedback-input').value = '';
+            renderCalcModalBody();
+            updateCalcModalScreen();
+        }
+
+        function saveCalcModal() {
+            const team = state.teams.find(t => t.id === activeCalcTeamId);
+            if (!team.evaluations) team.evaluations = {};
+            tempCalcData.feedback = document.getElementById('calc-feedback-input').value.trim();
+            team.evaluations[state.currentDay] = tempCalcData;
+            saveState();
+            closeModal('modal-calc');
+            renderTeamsCanvas(team.id);
+        }
+
+        // ================= STANDINGS & ANALYTICS =================
+        function renderLeaderboard() {
+            const podium = document.getElementById('podium-container');
+            const tbody = document.getElementById('leaderboard-tbody');
+
+            const ranked = state.teams.map(t => ({
+                team: t,
+                stats: getTeamCumulativeStats(t)
+            })).sort((a, b) => b.stats.total - a.stats.total);
+
+            const podiumThemes = [
+                { border: 'border-emerald-500/50 bg-gradient-to-br from-emerald-500/15 to-navy-900', pill: 'bg-emerald-500 text-slate-950', label: '🥇 1st Place' },
+                { border: 'border-indigo-500/40 bg-gradient-to-br from-indigo-500/15 to-navy-900', pill: 'bg-indigo-500 text-white', label: '🥈 2nd Place' },
+                { border: 'border-violet-500/40 bg-gradient-to-br from-violet-500/15 to-navy-900', pill: 'bg-violet-500 text-white', label: '🥉 3rd Place' }
+            ];
+
+            podium.innerHTML = [0, 1, 2].map(i => {
+                const item = ranked[i];
+                const theme = podiumThemes[i];
+                if (!item) return `<div class="rounded-2xl border border-dashed border-navy-800 bg-navy-900/40 p-5 flex items-center justify-center text-xs text-slate-500">Rank #${i+1} Open</div>`;
+                return `
+                <div class="rounded-2xl border ${theme.border} p-5 shadow-xl flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${theme.pill}">${theme.label}</span>
+                        <span class="font-mono text-2xl font-black text-white">${item.stats.total} <span class="text-xs font-sans font-bold text-emerald-400">PTS</span></span>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-extrabold text-white">${escapeHtml(item.team.name)}</h4>
+                        <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(item.team.topic || `${item.team.members.length} members`)}</p>
+                    </div>
+                </div>`;
+            }).join('');
+
+            if (ranked.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No teams available yet.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = ranked.map((r, idx) => `
+                <tr class="hover:bg-navy-850/60 transition-colors">
+                    <td class="py-4 px-5 font-mono font-extrabold text-slate-300">#${idx + 1}</td>
+                    <td class="py-4 px-5">
+                        <div class="font-bold text-white">${escapeHtml(r.team.name)}</div>
+                        <div class="text-xs text-slate-400">${escapeHtml(r.team.topic || '')}</div>
+                    </td>
+                    <td class="py-4 px-5 text-right font-mono font-semibold text-emerald-300">+${r.stats.att}</td>
+                    <td class="py-4 px-5 text-right font-mono font-semibold text-indigo-300">+${r.stats.soc}</td>
+                    <td class="py-4 px-5 text-right font-mono font-semibold text-violet-300">+${r.stats.meet}</td>
+                    <td class="py-4 px-5 text-right font-mono font-semibold ${r.stats.dynamics < 0 ? 'text-rose-400' : 'text-cyan-300'}">${r.stats.dynamics >= 0 ? '+' : ''}${r.stats.dynamics}</td>
+                    <td class="py-4 px-5 text-right font-mono font-semibold text-slate-300">+${r.stats.custom}</td>
+                    <td class="py-4 px-5 text-right font-mono font-black text-emerald-400 text-base">${r.stats.total} PTS</td>
+                </tr>
+            `).join('');
+        }
+
+        // ================= TEAM & ROSTER CRUD =================
+        function openTeamModal(teamId = null) {
+            const title = document.getElementById('team-modal-title');
+            const idInp = document.getElementById('edit-team-id');
+            const nameInp = document.getElementById('team-name-input');
+            const topicInp = document.getElementById('team-topic-input');
+
+            if (teamId) {
+                const t = state.teams.find(x => x.id === teamId);
+                title.textContent = 'Edit Team & Roster';
+                idInp.value = t.id;
+                nameInp.value = t.name;
+                topicInp.value = t.topic || '';
+                tempRoster = JSON.parse(JSON.stringify(t.members || []));
+            } else {
+                title.textContent = 'Add Competition Team';
+                idInp.value = '';
+                nameInp.value = '';
+                topicInp.value = '';
+                tempRoster = [];
+            }
+            renderRosterTemp();
+            openModal('modal-team');
+        }
+
+        function addRosterMemberTemp() {
+            const nInp = document.getElementById('roster-member-name');
+            const tSel = document.getElementById('roster-member-track');
+            if (!nInp.value.trim()) return;
+            tempRoster.push({ name: nInp.value.trim(), track: tSel.value });
+            nInp.value = '';
+            renderRosterTemp();
+        }
+
+        function removeRosterMemberTemp(idx) {
+            tempRoster.splice(idx, 1);
+            renderRosterTemp();
+        }
+
+        function renderRosterTemp() {
+            const box = document.getElementById('roster-list-container');
+            if (tempRoster.length === 0) {
+                box.innerHTML = `<p class="text-xs text-slate-500 italic">No members added yet (optional).</p>`;
+                return;
+            }
+            box.innerHTML = tempRoster.map((m, i) => `
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-navy-950 border border-navy-800 text-xs">
+                    <span><strong class="text-white">${escapeHtml(m.name)}</strong> <span class="text-indigo-300 ml-1">[${escapeHtml(m.track)}]</span></span>
+                    <button type="button" onclick="removeRosterMemberTemp(${i})" class="text-slate-500 hover:text-rose-400"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            `).join('');
+        }
+
+        function saveTeam(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-team-id').value;
+            const name = document.getElementById('team-name-input').value.trim();
+            const topic = document.getElementById('team-topic-input').value.trim();
+
+            if (id) {
+                const t = state.teams.find(x => x.id === id);
+                if (t) {
+                    t.name = name;
+                    t.topic = topic;
+                    t.members = tempRoster;
+                }
+            } else {
+                state.teams.push({
+                    id: 't_' + Date.now(),
+                    name,
+                    topic,
+                    members: tempRoster,
+                    evaluations: {}
+                });
+            }
+            saveState();
+            closeModal('modal-team');
+            renderTeamsCanvas();
+        }
+
+        function confirmDeleteTeam(teamId) {
+            const t = state.teams.find(x => x.id === teamId);
+            openConfirm(`Delete "${t.name}"?`, 'All accumulated points for this team will be permanently removed.', () => {
+                state.teams = state.teams.filter(x => x.id !== teamId);
+                saveState();
+                renderTeamsCanvas();
+            });
+        }
+
+        // ================= CUSTOM CRITERIA BUILDER =================
+        function openCriteriaModal() {
+            renderCustomRulesList();
+            openModal('modal-criteria');
+        }
+
+        function renderCustomRulesList() {
+            const list = document.getElementById('custom-rules-list');
+            if (state.customRules.length === 0) {
+                list.innerHTML = `<p class="text-center text-xs text-slate-500 py-4">No custom point rules added yet.</p>`;
+                return;
+            }
+            list.innerHTML = state.customRules.map(r => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-navy-950 border border-navy-800">
+                    <span class="text-sm font-semibold text-white">${escapeHtml(r.name)}</span>
+                    <div class="flex items-center gap-3">
+                        <span class="font-mono text-xs font-extrabold text-emerald-400">+${r.pts} pts</span>
+                        <button onclick="deleteCustomRule('${r.id}')" class="text-slate-500 hover:text-rose-400"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addCustomRule(e) {
+            e.preventDefault();
+            const nInp = document.getElementById('new-rule-name');
+            const pInp = document.getElementById('new-rule-pts');
+            state.customRules.push({
+                id: 'cr_' + Date.now(),
+                name: nInp.value.trim(),
+                pts: Number(pInp.value)
+            });
+            nInp.value = '';
+            saveState();
+            renderCustomRulesList();
+        }
+
+        function deleteCustomRule(id) {
+            state.customRules = state.customRules.filter(r => r.id !== id);
+            saveState();
+            renderCustomRulesList();
+        }
+
+        // ================= UTILITIES =================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function openConfirm(title, desc, onYes) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            document.getElementById('confirm-yes-btn').onclick = () => {
+                closeModal('modal-confirm');
+                onYes();
+            };
+            openModal('modal-confirm');
+        }
+
+        function resetDemoData() {
+            openConfirm('Reset Canvas Data?', 'Restore default sample teams and scores?', () => {
+                state = JSON.parse(JSON.stringify(defaultState));
+                saveState();
+                renderDayPills();
+                switchView('calculator');
+            });
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+            const a = document.createElement('a');
+            a.setAttribute("href", dataStr);
+            a.setAttribute("download", `team_points_canvas_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // ================= MOUSE MOTION & CARD TILT ANIMATION =================
+        window.addEventListener('mousemove', (e) => {
+            const spotlight = document.getElementById('mouse-spotlight');
+            if (spotlight) {
+                spotlight.style.setProperty('--mouse-x', `${e.clientX}px`);
+                spotlight.style.setProperty('--mouse-y', `${e.clientY}px`);
+            }
+        });
+
+        function handleCardMouseMove(e, card) {
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            card.style.setProperty('--card-x', `${x}px`);
+            card.style.setProperty('--card-y', `${y}px`);
+            const rotateY = ((x / rect.width) - 0.5) * 4;
+            const rotateX = ((y / rect.height) - 0.5) * -4;
+            card.style.transform = `perspective(900px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-4px)`;
+        }
+
+        function handleCardMouseLeave(card) {
+            card.style.transform = '';
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
